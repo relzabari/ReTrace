@@ -30,6 +30,12 @@
     .android-download a, #bulkAccessSubmit { display:block; padding:10px 14px; border-radius:8px; background:#0f5d4d; color:white; font-weight:700; text-decoration:none; }
     .android-download a { margin-bottom:8px; }
     .android-download a:hover, #bulkAccessSubmit:enabled:hover { background:#094738; }
+    #openAndroidDownload { display:flex; align-items:center; gap:6px; margin:auto; padding:8px; border:none; background:transparent; color:#0f5d4d; text-decoration:underline; text-underline-offset:3px; }
+    #openAndroidDownload:hover { background:#edf8f4; }
+    #androidDownloadDialog { width:min(92vw,420px); text-align:center; direction:rtl; }
+    #androidDownloadDialog .android-download { flex-direction:column-reverse; }
+    #androidDownloadDialog .android-download div { flex:none; }
+    #androidDownloadDialog img { width:180px; height:180px; }
     #bulkAccessOpen { margin-top:10px; color:#0f5d4d; background:#edf8f4; border-color:#a8d8c9; }
     #bulkAccessDialog { width:min(92vw,520px); direction:rtl; }
     #bulkAccessList { max-height:45vh; overflow:auto; border-block:1px solid #dde4e7; }
@@ -223,6 +229,12 @@
       <strong>מסלולים מוצגים</strong>
       <div id="trackInfo" class="muted">אין מסלולים מוצגים.</div>
     </div>
+    <button id="openAndroidDownload" type="button" aria-haspopup="dialog" aria-controls="androidDownloadDialog">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>
+      </svg>
+      להורדת האפליקציה
+    </button>
   </aside>
   <div class="map-area">
     <div id="map"></div>
@@ -347,6 +359,12 @@
     </div>
   </div>
 </section>
+<dialog id="androidDownloadDialog" aria-labelledby="androidDownloadTitle">
+  <form method="dialog" class="event-dialog">
+    <h2 id="androidDownloadTitle">הורדת ReTrace ל־Android</h2>
+    <button type="submit">סגירה</button>
+  </form>
+</dialog>
 <dialog id="bulkAccessDialog" aria-labelledby="bulkAccessTitle">
   <form id="bulkAccessForm" class="event-dialog">
     <h2 id="bulkAccessTitle">הוסף גישה למספר משתתפים</h2>
@@ -2897,6 +2915,10 @@ document.getElementById('exerciseAccessForm').onsubmit = async event => {
     button.disabled = false;
   }
 };
+
+const androidDialog = document.getElementById('androidDownloadDialog');
+document.getElementById('androidDownloadTitle').after(document.querySelector('#loginForm .android-download').cloneNode(true));
+document.getElementById('openAndroidDownload').onclick = () => androidDialog.showModal();
 
 const bulkDialog = document.getElementById('bulkAccessDialog');
 const bulkList = document.getElementById('bulkAccessList');
