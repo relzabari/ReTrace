@@ -95,6 +95,11 @@ def prototype_web() -> FileResponse:
     return FileResponse(Path(__file__).parent / "static" / "index.html")
 
 
+@app.get("/retrace.png", include_in_schema=False)
+def retrace_icon() -> FileResponse:
+    return FileResponse(Path(__file__).parent / "static" / "retrace.png", media_type="image/png")
+
+
 @app.get("/android-qr.svg", include_in_schema=False)
 def android_qr() -> FileResponse:
     return FileResponse(Path(__file__).parent / "static" / "android-qr.svg", media_type="image/svg+xml")
