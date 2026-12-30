@@ -1,6 +1,6 @@
 {
-    "name": "exercise_tracker_prototype",
-    "short_name": "exercise_tracker_prototype",
+    "name": "ReTrace",
+    "short_name": "ReTrace",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

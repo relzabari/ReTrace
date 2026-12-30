@@ -13,7 +13,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
-        android:label="exercise_tracker_prototype"
+        android:label="ReTrace"
         android:name="${applicationName}"
         android:allowBackup="false"
         android:fullBackupContent="false"

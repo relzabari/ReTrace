@@ -19,7 +19,7 @@ class PrototypeApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Exercise Tracker Prototype',
+      title: 'ReTrace',
       theme: buildAppTheme(),
       locale: const Locale('he'),
       home: const Directionality(
