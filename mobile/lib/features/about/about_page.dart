@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../ui/app_design.dart';
+import 'app_update.dart';
 
 class AboutButton extends StatelessWidget {
   const AboutButton({super.key});
@@ -17,9 +19,14 @@ class AboutButton extends StatelessWidget {
 }
 
 class AboutPage extends StatefulWidget {
-  const AboutPage({super.key, this.loadPackageInfo});
+  const AboutPage({
+    super.key,
+    this.loadPackageInfo,
+    this.checkUpdate = checkForUpdate,
+  });
 
   final Future<PackageInfo> Function()? loadPackageInfo;
+  final Future<UpdateResult?> Function() checkUpdate;
 
   @override
   State<AboutPage> createState() => _AboutPageState();
@@ -27,6 +34,30 @@ class AboutPage extends StatefulWidget {
 
 class _AboutPageState extends State<AboutPage> {
   late Future<PackageInfo> _packageInfo;
+  bool _checking = false;
+  String? _status;
+
+  Future<void> _checkNow() async {
+    if (_checking) return;
+    setState(() {
+      _checking = true;
+      _status = null;
+    });
+    final result = await widget.checkUpdate();
+    if (!mounted) return;
+    final tag = result?.newerTag;
+    setState(() {
+      _checking = false;
+      if (tag == null) {
+        _status = result == null
+            ? 'לא ניתן לבדוק עדכונים כרגע. בדקו את החיבור לאינטרנט ונסו שוב.'
+            : 'האפליקציה מעודכנת.';
+      }
+    });
+    if (tag != null && ModalRoute.of(context)?.isCurrent == true) {
+      await offerUpdate(context, tag);
+    }
+  }
 
   Future<PackageInfo> _load() async => widget.loadPackageInfo != null
       ? await widget.loadPackageInfo!()
@@ -110,6 +141,27 @@ class _AboutPageState extends State<AboutPage> {
                     );
                   },
                 ),
+                if (!kIsWeb &&
+                    defaultTargetPlatform == TargetPlatform.android) ...[
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: _checking ? null : _checkNow,
+                    icon: _checking
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.system_update_rounded),
+                    label: Text(_checking ? 'בודק עדכונים…' : 'בדוק עדכונים'),
+                  ),
+                  if (_status != null) ...[
+                    const SizedBox(height: 12),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(_status!, textAlign: TextAlign.center),
+                    ),
+                  ],
+                ],
               ],
             ),
           ),

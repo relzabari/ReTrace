@@ -10,7 +10,10 @@ List<int>? _parts(String version) {
   return version.replaceFirst('v', '').split('.').map(int.parse).toList();
 }
 
-String? newerRelease(String installed, Map<String, dynamic> release) {
+// A failed check is distinct from a successful check with no newer APK.
+typedef UpdateResult = ({String? newerTag});
+
+UpdateResult? compareRelease(String installed, Map<String, dynamic> release) {
   final tag = release['tag_name'];
   final assets = release['assets'];
   if (tag is! String ||
@@ -27,12 +30,14 @@ String? newerRelease(String installed, Map<String, dynamic> release) {
   final latest = _parts(tag);
   if (current == null || latest == null) return null;
   for (var i = 0; i < current.length; i++) {
-    if (latest[i] != current[i]) return latest[i] > current[i] ? tag : null;
+    if (latest[i] != current[i]) {
+      return (newerTag: latest[i] > current[i] ? tag : null);
+    }
   }
-  return null;
+  return (newerTag: null);
 }
 
-Future<String?> checkForUpdate() async {
+Future<UpdateResult?> checkForUpdate() async {
   final client = http.Client();
   try {
     final info = await PackageInfo.fromPlatform();
@@ -50,7 +55,7 @@ Future<String?> checkForUpdate() async {
     if (response.statusCode != 200) return null;
     final release = jsonDecode(utf8.decode(response.bodyBytes));
     return release is Map<String, dynamic>
-        ? newerRelease(info.version, release)
+        ? compareRelease(info.version, release)
         : null;
   } catch (_) {
     // Offline use and sign-in must not depend on GitHub availability.

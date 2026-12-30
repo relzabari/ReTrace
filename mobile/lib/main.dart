@@ -76,7 +76,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     }
     _checking = true;
     try {
-      final tag = await checkForUpdate();
+      final tag = (await checkForUpdate())?.newerTag;
       if (tag == null ||
           tag == _downloadedTag ||
           !mounted ||
