@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'data/auth_session.dart';
+import 'features/about/app_update.dart';
 import 'features/auth/login_page.dart';
 import 'features/setup/setup_page.dart';
 import 'ui/app_design.dart';
@@ -35,7 +37,10 @@ class AuthGate extends StatefulWidget {
   State<AuthGate> createState() => _AuthGateState();
 }
 
-class _AuthGateState extends State<AuthGate> {
+class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
+  bool _checking = false;
+  bool _wasPaused = false;
+  String? _downloadedTag;
   AuthSession? _session;
   bool _restoring = true;
 
@@ -43,6 +48,46 @@ class _AuthGateState extends State<AuthGate> {
   void initState() {
     super.initState();
     _restore();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdate());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) _wasPaused = true;
+    if (state == AppLifecycleState.resumed && _wasPaused) {
+      _wasPaused = false;
+      _checkUpdate();
+    }
+  }
+
+  Future<void> _checkUpdate() async {
+    if (!mounted ||
+        _checking ||
+        kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+    _checking = true;
+    try {
+      final tag = await checkForUpdate();
+      if (tag == null ||
+          tag == _downloadedTag ||
+          !mounted ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      if (await offerUpdate(context, tag)) _downloadedTag = tag;
+    } finally {
+      _checking = false;
+    }
   }
 
   Future<void> _restore() async {
@@ -60,19 +105,21 @@ class _AuthGateState extends State<AuthGate> {
     if (!mounted) return;
     setState(() => _session = null);
     if (!revoked) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('יצאת מהמכשיר הזה, אך ביטול הסשן בשרת לא אושר. כשהחיבור זמין, התחבר שוב ובחר יציאה מכל המכשירים.'),
-        duration: Duration(seconds: 12),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'יצאת מהמכשיר הזה, אך ביטול הסשן בשרת לא אושר. כשהחיבור זמין, התחבר שוב ובחר יציאה מכל המכשירים.',
+          ),
+          duration: Duration(seconds: 12),
+        ),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     if (_restoring) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final session = _session;
     if (session == null) {
