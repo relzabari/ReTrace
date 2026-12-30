@@ -291,6 +291,29 @@ def test_manager_scoped_and_admin_recovers_legacy(env):
     assert client.get(f"/api/v1/exercises/{exercises[2].id}").status_code == 200
 
 
+def test_bulk_grant_scope_and_idempotence(env):
+    client, db, active, users, exercises, *_ = env
+    path = f"/api/v1/exercises/{exercises[2].id}/access"
+    ids = [str(users[name].id) for name in ("alice", "bob")]
+    payload = {"user_ids": ids + ids}
+    for account, status in [("alice", 403), ("manager", 404)]:
+        active["user"] = users[account]
+        assert client.get(path + "/candidates").status_code == status
+        assert client.post(path + "/bulk", json=payload).status_code == status
+    active["user"] = users["admin"]
+    assert client.post(path + "/bulk", json={"user_ids": ids + [str(uuid.uuid4())]}).status_code == 409
+    assert not client.get(path).json()["items"]
+    for _ in range(2):
+        assert client.post(path + "/bulk", json=payload).status_code == 200
+    assert {row["id"] for row in client.get(path).json()["items"]} == set(ids)
+    active["user"] = users["manager"]
+    path = f"/api/v1/exercises/{exercises[0].id}/access"
+    items = client.get(path + "/candidates").json()["items"]
+    assert [item["id"] for item in items if not item["hasAccess"]] == [str(users["outsider"].id)]
+    assert client.post(path + "/bulk", json={"user_ids": [str(users["outsider"].id)]}).status_code == 200
+    assert len(client.get(path).json()["items"]) == 4
+
+
 def test_grant_revoke_and_legacy_assignment(env):
     client, db, active, users, exercises, p, _, _ = env
     e = str(exercises[0].id)

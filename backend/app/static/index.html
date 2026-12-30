@@ -25,6 +25,19 @@
     .login-card label { display:block; margin:12px 0 5px; font-weight:700; }
     .login-card input { width:100%; padding:11px; border:1px solid #ccd1d1; border-radius:8px; font-size:15px; }
     .login-card button { width:100%; margin-top:16px; }
+    .android-download { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:12px; border-top:1px solid #dde4e7; padding-top:16px; text-align:center; }
+    .android-download div { flex:1 1 160px; font-size:14px; line-height:1.5; color:#425466; }
+    .android-download a, #bulkAccessSubmit { display:block; padding:10px 14px; border-radius:8px; background:#0f5d4d; color:white; font-weight:700; text-decoration:none; }
+    .android-download a { margin-bottom:8px; }
+    .android-download a:hover, #bulkAccessSubmit:enabled:hover { background:#094738; }
+    #bulkAccessOpen { margin-top:10px; color:#0f5d4d; background:#edf8f4; border-color:#a8d8c9; }
+    #bulkAccessDialog { width:min(92vw,520px); direction:rtl; }
+    #bulkAccessList { max-height:45vh; overflow:auto; border-block:1px solid #dde4e7; }
+    #bulkAccessForm label { display:flex; align-items:center; gap:8px; padding:10px 4px; margin:0; cursor:pointer; }
+    #bulkAccessForm input { width:17px; height:17px; flex:none; accent-color:#0f5d4d; }
+    #bulkAccessList label { font-size:14px; font-weight:400; overflow-wrap:anywhere; }
+    #bulkAccessList label:hover { background:#f0f8f6; }
+    #bulkAccessForm small { margin-inline-start:auto; color:#526570; flex:none; }
     .auth-error { min-height:20px; margin-top:10px; color:#b91c1c; font-size:13px; }
     header { padding: 16px 20px; background: #17202a; color: white; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
     header h1 { font-size: 20px; margin: 0 0 0 auto; }
@@ -172,6 +185,13 @@
     <input id="loginPassword" type="password" autocomplete="current-password" required />
     <button id="loginButton" type="submit">כניסה</button>
     <div id="loginError" class="auth-error"></div>
+    <div class="android-download">
+      <div>
+        <a href="https://github.com/relzabari/ReTrace/releases/latest/download/ReTrace.apk">הורדת האפליקציה ל־Android</a>
+        להורדה בטלפון, סרקו את הקוד במצלמה.
+      </div>
+      <img src="/android-qr.svg" width="135" height="135" alt="קוד QR להורדת ReTrace ל־Android" />
+    </div>
   </form>
 </section>
 <header class="protected">
@@ -303,6 +323,7 @@
             <select id="legacyParticipant" aria-label="שיוך נתוני משתתף ישנים"><option value="">ללא שיוך נתונים ישנים</option></select>
             <button type="submit">הוסף גישה</button>
           </form>
+          <button id="bulkAccessOpen" type="button">הוסף גישה למספר משתתפים</button>
           <div id="exerciseAccessError" class="auth-error" role="status"></div>
           <div id="exerciseAccessList"></div>
         </div>
@@ -326,6 +347,19 @@
     </div>
   </div>
 </section>
+<dialog id="bulkAccessDialog" aria-labelledby="bulkAccessTitle">
+  <form id="bulkAccessForm" class="event-dialog">
+    <h2 id="bulkAccessTitle">הוסף גישה למספר משתתפים</h2>
+    <strong id="bulkAccessExercise"></strong>
+    <label><input type="checkbox" id="bulkAccessAll" disabled />בחר הכול <small id="bulkAccessCount" aria-live="polite"></small></label>
+    <div id="bulkAccessList"></div>
+    <div id="bulkAccessMessage" role="status" class="auth-error"></div>
+    <div class="event-dialog-actions">
+      <button id="bulkAccessSubmit" type="submit" disabled>אישור</button>
+      <button id="bulkAccessCancel" type="button">ביטול</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="demoExerciseDialog" aria-labelledby="demoExerciseTitle">
   <form id="demoExerciseForm" class="demo-builder">
     <h2 id="demoExerciseTitle">יצירת תרגיל לדוגמה</h2>
@@ -653,6 +687,7 @@ function saveSession(data) {
 }
 
 function clearSession() {
+  document.getElementById('bulkAccessDialog').close();
   authGeneration++;
   accessToken = null;
   refreshToken = null;
@@ -715,6 +750,7 @@ async function loadExercises() {
 }
 
 async function loadExercise(id) {
+  document.getElementById('bulkAccessDialog').close();
   leaveLiveView();
   clearEvents();
   clearTracks();
@@ -2859,6 +2895,103 @@ document.getElementById('exerciseAccessForm').onsubmit = async event => {
     errorRoot.textContent = error.message;
   } finally {
     button.disabled = false;
+  }
+};
+
+const bulkDialog = document.getElementById('bulkAccessDialog');
+const bulkList = document.getElementById('bulkAccessList');
+const bulkAll = document.getElementById('bulkAccessAll');
+const bulkSubmit = document.getElementById('bulkAccessSubmit');
+const bulkCancel = document.getElementById('bulkAccessCancel');
+const bulkMessage = document.getElementById('bulkAccessMessage');
+let bulkRequest = null;
+
+function syncBulkSelection() {
+  const choices = bulkList.querySelectorAll('input:enabled');
+  const count = bulkList.querySelectorAll('input:enabled:checked').length;
+  bulkAll.disabled = !choices.length;
+  bulkAll.checked = count > 0 && count === choices.length;
+  bulkAll.indeterminate = count > 0 && count < choices.length;
+  bulkSubmit.disabled = !count;
+  document.getElementById('bulkAccessCount').textContent = 'נבחרו ' + count + ' מתוך ' + choices.length;
+}
+
+bulkAll.onchange = () => {
+  for (const input of bulkList.querySelectorAll('input:enabled')) input.checked = bulkAll.checked;
+  syncBulkSelection();
+};
+bulkList.onchange = syncBulkSelection;
+bulkCancel.onclick = () => bulkDialog.close();
+bulkDialog.oncancel = event => { if (bulkCancel.disabled) event.preventDefault(); };
+bulkDialog.onclose = () => {
+  bulkRequest = null;
+  bulkList.replaceChildren();
+};
+
+document.getElementById('bulkAccessOpen').onclick = async () => {
+  if (!currentExercise || !['ADMIN', 'MANAGER'].includes(currentUser?.role)) return;
+  const request = {id: currentExercise};
+  bulkRequest = request;
+  bulkList.replaceChildren();
+  bulkCancel.disabled = false;
+  syncBulkSelection();
+  document.getElementById('bulkAccessExercise').textContent = 'טוען משתמשים…';
+  bulkMessage.textContent = '';
+  bulkDialog.showModal();
+  try {
+    const data = await api('/exercises/' + request.id + '/access/candidates');
+    if (request !== bulkRequest || !bulkDialog.open) return;
+    document.getElementById('bulkAccessExercise').textContent = 'תרגיל: ' + data.exerciseName;
+    for (const user of data.items) {
+      const row = document.createElement('label');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.value = user.id;
+      checkbox.disabled = checkbox.checked = user.hasAccess;
+      const email = document.createElement('bdi');
+      email.textContent = user.email;
+      row.append(checkbox, email);
+      if (user.hasAccess) {
+        const note = document.createElement('small');
+        note.textContent = 'כבר יש גישה';
+        row.append(note);
+      }
+      bulkList.append(row);
+    }
+    syncBulkSelection();
+    if (bulkAll.disabled) bulkMessage.textContent = 'אין משתמשים נוספים שניתן להוסיף.';
+  } catch {
+    if (request === bulkRequest) document.getElementById('bulkAccessExercise').textContent = 'טעינת המשתמשים נכשלה. סגרו את החלון ונסו שוב.';
+  }
+};
+
+document.getElementById('bulkAccessForm').onsubmit = async event => {
+  event.preventDefault();
+  const request = bulkRequest;
+  if (bulkSubmit.disabled || request?.id !== currentExercise) return;
+  const ids = [...bulkList.querySelectorAll('input:enabled:checked')].map(input => input.value);
+  bulkSubmit.disabled = bulkCancel.disabled = bulkAll.disabled = bulkList.inert = true;
+  bulkMessage.textContent = '';
+  try {
+    await api('/exercises/' + request.id + '/access/bulk', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({user_ids:ids})
+    });
+  } catch {
+    if (request === bulkRequest) bulkMessage.textContent = 'לא ניתן לאשר את ההוספה. פתחו מחדש את הרשימה ונסו שוב.';
+    return;
+  } finally {
+    bulkList.inert = false;
+    bulkCancel.disabled = false;
+    syncBulkSelection();
+  }
+  if (request !== bulkRequest) return;
+  bulkDialog.close();
+  const error = document.getElementById('exerciseAccessError');
+  error.textContent = '';
+  try {
+    await loadExerciseAccess(request.id);
+  } catch {
+    if (currentExercise === request.id) error.textContent = 'הגישה נוספה, אך יש לרענן את הרשימה.';
   }
 };
 

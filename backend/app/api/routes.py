@@ -28,6 +28,7 @@ from app.models.models import (
     UserRole,
 )
 from app.schemas.api import (
+    BulkExerciseAccessGrant,
     DeviceSessionCreate,
     DemoExerciseCreate,
     ExerciseAccessGrant,
@@ -733,6 +734,53 @@ def list_exercise_access(
             {"id": user.id, "email": user.email, "role": user.role} for user in users
         ]
     }
+
+
+@router.get("/exercises/{exercise_id}/access/candidates")
+def exercise_access_candidates(
+    exercise_id: uuid.UUID,
+    current_user: AppUser = Depends(require_manager),
+    db: Session = Depends(get_db),
+):
+    exercise = exercise_access(db, exercise_id, current_user, manage=True)
+    members = select(ExerciseMember.user_id).where(ExerciseMember.exercise_id == exercise_id)
+    rows = db.execute(
+        select(AppUser.id, AppUser.email, AppUser.id.in_(members) | (AppUser.role == UserRole.ADMIN))
+        .where(AppUser.is_active.is_(True))
+        .order_by(AppUser.email)
+    )
+    return {
+        "exerciseName": exercise.name,
+        "items": [
+            {"id": uid, "email": email, "hasAccess": has_access}
+            for uid, email, has_access in rows
+        ],
+    }
+
+
+@router.post("/exercises/{exercise_id}/access/bulk")
+def grant_bulk_exercise_access(
+    exercise_id: uuid.UUID,
+    payload: BulkExerciseAccessGrant,
+    current_user: AppUser = Depends(require_manager),
+    db: Session = Depends(get_db),
+):
+    exercise_access(db, exercise_id, current_user, manage=True)
+    accounts = db.execute(
+        select(AppUser.id, AppUser.role)
+        .where(AppUser.id.in_(payload.user_ids), AppUser.is_active.is_(True))
+        .with_for_update()
+    ).all()
+    if len(accounts) != len(payload.user_ids):
+        raise HTTPException(409, "One or more accounts are no longer available")
+    values = [
+        {"exercise_id": exercise_id, "user_id": uid}
+        for uid, role in accounts if role != UserRole.ADMIN
+    ]
+    if values:
+        db.execute(insert(ExerciseMember).values(values).on_conflict_do_nothing())
+        db.commit()
+    return {"ok": True}
 
 
 @router.post("/exercises/{exercise_id}/access")

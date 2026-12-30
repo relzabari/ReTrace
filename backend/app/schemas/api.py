@@ -62,6 +62,10 @@ class DeviceSessionCreate(BaseModel):
     clock_offset_ms: int = 0
 
 
+class BulkExerciseAccessGrant(BaseModel):
+    user_ids: set[uuid.UUID] = Field(min_length=1)
+
+
 class ExerciseAccessGrant(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     participant_id: uuid.UUID | None = None

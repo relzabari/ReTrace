@@ -95,6 +95,11 @@ def prototype_web() -> FileResponse:
     return FileResponse(Path(__file__).parent / "static" / "index.html")
 
 
+@app.get("/android-qr.svg", include_in_schema=False)
+def android_qr() -> FileResponse:
+    return FileResponse(Path(__file__).parent / "static" / "android-qr.svg", media_type="image/svg+xml")
+
+
 @app.get("/reset-password", include_in_schema=False)
 def reset_password_page() -> FileResponse:
     return FileResponse(Path(__file__).parent / "static" / "reset-password.html")
